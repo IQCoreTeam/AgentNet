@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { initialState, reducer } from "./store";
 
+describe("local session authorization", () => {
+  it("locks the window and clears revealed secrets and funding UI when authorization expires", () => {
+    const state = reducer({ ...initialState, phase: "chat", walletAddress: "disposable-wallet",
+      secretKey: "synthetic-secret", secretKeyError: "old error", fundOpen: true, marketOpen: true,
+    }, { type: "localAuthRequired" });
+    expect(state.phase).toBe("localAuth");
+    expect(state.walletAddress).toBeNull();
+    expect(state.secretKey).toBeNull();
+    expect(state.secretKeyError).toBeNull();
+    expect(state.fundOpen).toBe(false);
+    expect(state.marketOpen).toBe(false);
+  });
+});
+
 describe("chat selection restoration", () => {
   it("restores each engine's settings on a fresh load and retains them across a repaint", () => {
     let state = reducer(initialState, { type: "settings", cli: "claude", model: "sonnet", effort: "high", mode: "plan" });
