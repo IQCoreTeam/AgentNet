@@ -42,7 +42,7 @@ class NotifActionReceiver : BroadcastReceiver() {
         val pending = goAsync()
         Thread {
             try {
-                RpcClient.post(client, body)
+                RpcClient.post(context, client, body)
                 // Stop also demotes the foreground service (no more active work to hold it).
                 if (kind == "stop") context.stopService(Intent(context, ServerService::class.java))
             } finally {

@@ -138,6 +138,15 @@ export function App() {
   return (
     <>
       <div className="app-viewport">
+        {state.phase === "localAuth" && (
+          <div className="flex min-h-full flex-col items-center justify-center gap-4 p-8 text-center">
+            <h1 className="an-term-mono text-xl font-bold">Reopen AgentNet</h1>
+            <p className="max-w-md text-sm" style={{ color: "var(--an-fg-mute)" }}>
+              This window needs a private launch link. Reopen the desktop or Android app.
+              If you started AgentNet in a terminal, use the launch link file shown there.
+            </p>
+          </div>
+        )}
         {(state.phase === "connecting" || state.phase === "restoring") && <Splash />}
         {state.phase === "claudeAuth" && <ConnectClaude />}
         {state.phase === "codexAuth" && <ConnectCodex />}

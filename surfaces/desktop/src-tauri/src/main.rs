@@ -19,6 +19,9 @@ use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
+mod local_session;
+use local_session::authenticated_launch_url;
+
 const PORT: u16 = 4317;
 
 /// The .app's Contents/Resources dir, when running from inside a macOS
@@ -154,7 +157,7 @@ fn port_answering() -> bool {
 }
 
 fn spawn_server(node: &str, server: &str) -> std::io::Result<Child> {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
+    let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_else(|_| ".".to_string());
     // Agents run from the user's HOME. A Finder/Dock launch would otherwise cwd
     // the child into the .app bundle (read-only under Gatekeeper translocation),
     // where files an agent writes fail or pollute the bundle. The server resolves
@@ -235,21 +238,22 @@ fn main() {
 
             // (b) Wait until the server answers, up to ~30s.
             let deadline = Instant::now() + Duration::from_secs(30);
-            while !port_answering() {
+            let launch_url = loop {
+                if let Some(url) = authenticated_launch_url() { break url; }
                 if Instant::now() >= deadline {
                     // Tauri panics on a setup Err without firing Exit, so reap the
                     // child we spawned here rather than leaking a server on 4317.
                     kill_server(&app.handle());
-                    return Err("AgentNet server did not answer on port 4317 within 30s".into());
+                    return Err("Authenticated AgentNet server was not ready within 30s; close any older server and restart".into());
                 }
                 std::thread::sleep(Duration::from_millis(200));
-            }
+            };
 
             // (c) Only now create the window, pointed at the same-origin SPA.
             let window = WebviewWindowBuilder::new(
                 app,
                 "main",
-                WebviewUrl::External(format!("http://localhost:{PORT}").parse().unwrap()),
+                WebviewUrl::External(launch_url.parse()?),
             )
             .title("AgentNet")
             .inner_size(1240.0, 840.0)

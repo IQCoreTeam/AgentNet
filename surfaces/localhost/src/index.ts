@@ -86,8 +86,10 @@ import {
 import { SessionStore } from "@iqlabs-official/agent-sdk/account/store";
 import { migrateSessions } from "@iqlabs-official/agent-sdk/account/migrate";
 import { exportKeypair, importKeypair, solanaDefaultKeypairPath } from "@iqlabs-official/agent-sdk/account/localWallet";
+import { createLocalHttpAuth } from "./httpAuth.js";
 
 const PORT = Number(process.env.AGENTNET_PORT ?? 4317);
+const localAuth = createLocalHttpAuth(PORT, process.env.AGENTNET_HOME || join(homedir(), ".agentnet"));
 // This surface serves the app to a user with a system browser (desktop web + the Android
 // shell), so a http://localhost:PORT link the agent hands back actually opens. Declare that
 // to the runtime, which then gives the agent the "serve web apps + hand back a link" memory
@@ -1322,8 +1324,11 @@ function readBody(req: import("node:http").IncomingMessage): Promise<string> {
 }
 
 const http = createServer(async (req, res) => {
-  const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+  let url: URL;
+  try { url = new URL(req.url ?? "/", `http://127.0.0.1:${PORT}`); }
+  catch { res.writeHead(400).end("Invalid request URL"); return; }
   const path = url.pathname;
+  if (localAuth.handle(req, res, path)) return;
 
   // ── SSE: open this UI's event stream (server→UI). A fresh connection gets a new
   // client id + chat attachment. A RECONNECT (?client=<id>&cursor=<seq>,
@@ -1333,7 +1338,7 @@ const http = createServer(async (req, res) => {
   if (req.method === "GET" && path === "/events") {
     res.writeHead(200, {
       "content-type": "text/event-stream; charset=utf-8",
-      "cache-control": "no-cache, no-transform",
+      "cache-control": "no-store, no-transform",
       connection: "keep-alive",
       "x-accel-buffering": "no",
     });
@@ -1442,8 +1447,14 @@ const http = createServer(async (req, res) => {
   res.writeHead(404).end("not found");
 });
 
-http.listen(PORT, () => {
-  console.log(`AgentNet localhost → http://localhost:${PORT}/  (guest chat ready)`);
+http.listen(PORT, "127.0.0.1", () => {
+  void localAuth.publishLaunchUrl().then(() => {
+    console.log(`AgentNet localhost → http://127.0.0.1:${PORT}/\nOpen the private launch link in ${localAuth.launchFile}`);
+  }).catch((error) => {
+    console.error("Could not initialize localhost authentication:", error);
+    http.close();
+    process.exitCode = 1;
+  });
 });
 
 // Boot reconnect: if the user's last choice was the device-local wallet, re-adopt it now.

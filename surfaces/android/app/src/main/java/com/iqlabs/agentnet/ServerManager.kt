@@ -22,6 +22,17 @@ import java.net.URL
 class ServerManager(private val ctx: Context) {
     companion object {
         private const val TAG = "AgentNet/Server"
+
+        class LocalSession(val launchUrl: String, val token: String)
+
+        // Written by the successfully bound server inside app-private storage.
+        // Never obtain this capability from an unauthenticated HTTP endpoint.
+        fun readSession(ctx: Context): LocalSession? = runCatching {
+            val value = File(Paths.layout(ctx).home, ".agentnet/localhost-auth/${Paths.PORT}.url").readText().trim()
+            val match = Regex("^http://127\\.0\\.0\\.1:${Paths.PORT}/#agentnet_session=([a-f0-9]{64})$").matchEntire(value)
+                ?: return@runCatching null
+            LocalSession(value, match.groupValues[1])
+        }.getOrNull()
     }
 
     @Volatile private var process: Process? = null
@@ -145,20 +156,23 @@ class ServerManager(private val ctx: Context) {
         return out
     }
 
-    // Poll http://127.0.0.1:PORT/onboarding until it answers (server up) or we time out.
+    // Validate the private launch capability against /session before opening the UI.
     // HTTP polling, not a fixed sleep, so we show the WebView the instant it's ready.
     fun waitForServer(timeoutMs: Long = 120_000): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
-        val url = URL("http://127.0.0.1:${Paths.PORT}/onboarding")
+        val url = URL("http://127.0.0.1:${Paths.PORT}/session")
         while (System.currentTimeMillis() < deadline) {
             try {
+                val session = readSession(ctx)
+                if (session == null) { Thread.sleep(100); continue }
                 val conn = url.openConnection() as HttpURLConnection
                 conn.connectTimeout = 2000
                 conn.readTimeout = 2000
                 conn.requestMethod = "GET"
+                conn.setRequestProperty("Authorization", "Bearer ${session.token}")
                 val code = conn.responseCode
                 conn.disconnect()
-                if (code in 200..399) {
+                if (code == 204) {
                     Log.i(TAG, "server ready (HTTP $code)")
                     return true
                 }
