@@ -55,6 +55,7 @@ export interface State {
   phase:
     | "connecting"
     | "restoring" // Android cold boot: attempting a silent Keystore reconnect (shows Splash, not the signup screen)
+    | "localAuth"
     | "claudeAuth"
     | "codexAuth"
     | "customAuth" // custom engine picked with no saved endpoint: the AI Connections form, not a login
@@ -352,6 +353,8 @@ type Action = ServerMessage | LocalAction;
 
 export function reducer(state: State, ev: Action): State {
   switch (ev.type) {
+    case "localAuthRequired":
+      return { ...state, phase: "localAuth", walletAddress: null, secretKey: null, secretKeyError: null, fundOpen: false, marketOpen: false };
     case "__typing":
       return { ...state, typing: true };
     case "__removeApproval":

@@ -253,6 +253,7 @@ export type ServerMessage =
   | { type: "approvalsSnapshot"; reqs: ApprovalRequest[] }
   // setup/auth:
   | { type: "init"; defaultPath: string | null; cloudKind: string | null; hasWallet?: boolean }
+  | { type: "localAuthRequired" }
   | { type: "walletConnected"; address: string | null; storageOptions: unknown; storageConfigured?: boolean }
   // answers to exportSecretKey / importSecretKey; `error` carries the host's reason
   | { type: "secretKey"; secretKey: string | null; error?: string }

@@ -41,7 +41,6 @@ import kotlin.concurrent.thread
 class MainActivity : AppCompatActivity() {
     companion object {
         private const val TAG = "AgentNet/Main"
-        private const val URL = "http://127.0.0.1:${Paths.PORT}/"
         // dApp identity shown in the wallet's approval sheet. Must be a live domain we
         // control: wallets display it and may fetch the icon to verify who is asking.
         private const val IDENTITY_NAME = "AgentNet"
@@ -551,7 +550,11 @@ class MainActivity : AppCompatActivity() {
     private fun showWebView() = runOnUiThread {
         bootBox.visibility = android.view.View.GONE
         webView.visibility = android.view.View.VISIBLE
-        webView.loadUrl(URL)
+        val session = ServerManager.readSession(this) ?: run {
+            setStatus("Local session unavailable\nRestart the app to reconnect safely.")
+            return@runOnUiThread
+        }
+        webView.loadUrl(session.launchUrl)
     }
 
     // Everything heavy runs off the UI thread; the UI shows progress until the server
